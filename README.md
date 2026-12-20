@@ -9,6 +9,8 @@ default Home launcher, locked into [Lock Task / kiosk
 mode](https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode)
 via Device Owner, with its own custom lock screen in place of the system one.
 
+Built with [Claude Code](https://claude.com/claude-code).
+
 ## Features
 
 - **Todos** — add, check off, delete, due dates, priority levels, recurring
