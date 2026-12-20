@@ -1,0 +1,22 @@
+# Node
+node_modules/
+server.log
+
+# Android / Gradle / Capacitor build output
+android/app/build/
+android/app/.cxx/
+android/build/
+android/capacitor-cordova-android-plugins/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/captures/
+android/*.iml
+android/.idea/
+
+# Signing keys — never commit these
+*.keystore
+*.jks
+
+# Misc
+.DS_Store

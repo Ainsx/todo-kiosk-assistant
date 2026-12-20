@@ -1,0 +1,2056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Todo Assistant</title>
+<style>
+  :root{
+    --bg:#0b0d10; --panel:#141821; --panel2:#1b2030; --border:#262c3b;
+    --text:#eef1f6; --muted:#8b93a7; --accent:#5eead4; --accent-dim:#1f3b38;
+    --danger:#f87171;
+    --radius:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);
+    overscroll-behavior:none;
+  }
+  header{
+    padding:18px 20px 10px; position:sticky; top:0; background:var(--bg); z-index:5;
+  }
+  header h1{font-size:21px; margin:0 0 2px; font-weight:700; letter-spacing:.2px;}
+  header .date{color:var(--muted); font-size:14px;}
+  nav{
+    display:flex; gap:6px; padding:0 14px 10px; position:sticky; top:52px; background:var(--bg); z-index:5;
+  }
+  nav button{
+    flex:1; padding:10px 6px; border:none; border-radius:12px; background:transparent;
+    color:var(--muted); font-size:13px; font-weight:600; cursor:pointer;
+  }
+  nav button.active{ background:var(--panel2); color:var(--accent); }
+  .settings-row{ display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
+  .settings-row label{ font-size:13px; color:var(--muted); }
+  .settings-row input, .settings-row select{
+    background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    border-radius:12px; padding:12px 14px; font-size:14px; outline:none; font-family:monospace;
+  }
+  .settings-row .hint{ font-size:12px; color:var(--muted); }
+  .save-btn{
+    background:var(--accent); color:#082a26; font-weight:700; border:none;
+    border-radius:12px; padding:12px; font-size:14px; cursor:pointer;
+  }
+  .quick-control-row{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:10px 0; border-top:1px solid var(--border);
+  }
+  .quick-control-row:first-of-type{ border-top:none; }
+  .quick-control-row input[type=range]{ flex:1; max-width:180px; }
+  .toggle-btn{
+    background:var(--panel2); border:1px solid var(--border); color:var(--muted);
+    border-radius:999px; padding:8px 16px; font-size:13px; font-weight:600; min-width:60px;
+  }
+  .toggle-btn.on{ background:var(--accent-dim); color:var(--accent); border-color:var(--accent); }
+  .wifi-net-row{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:12px 0; border-top:1px solid var(--border);
+  }
+  .wifi-net-row:first-child{ border-top:none; }
+  .wifi-net-name{ font-size:15px; }
+  .wifi-net-sub{ font-size:12px; color:var(--muted); }
+  .wifi-connect-btn{
+    background:var(--accent-dim); color:var(--accent); border:1px solid var(--accent);
+    border-radius:999px; padding:7px 14px; font-size:13px; font-weight:600;
+  }
+  .modal-backdrop{
+    position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,0.6); z-index:200;
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .modal-box{
+    background:var(--panel); border:1px solid var(--border); border-radius:16px;
+    padding:20px; width:100%; max-width:420px;
+  }
+  .modal-box h3{ margin:0 0 12px; font-size:18px; }
+  .modal-box input{
+    width:100%; background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    border-radius:10px; padding:12px; font-size:15px; margin-bottom:14px;
+  }
+  .modal-actions{ display:flex; gap:10px; }
+  .modal-actions button{ flex:1; }
+  .unlock-palette{
+    display:flex; flex-wrap:wrap; gap:10px; margin-top:10px;
+  }
+  .unlock-icon{
+    width:52px; height:52px; border-radius:50%; background:var(--panel2);
+    border:2px solid var(--border); font-size:24px; display:flex;
+    align-items:center; justify-content:center;
+  }
+  .unlock-icon.picked{ border-color:var(--accent); background:var(--accent-dim); }
+  .lock-overlay{
+    position:fixed; top:0; right:0; bottom:0; left:0; background:#060708; z-index:999;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:28px;
+  }
+  .lock-overlay.shake{ animation:lockShake 0.4s; }
+  @keyframes lockShake{
+    10%,90%{ transform:translateX(-6px); } 20%,80%{ transform:translateX(8px); }
+    30%,50%,70%{ transform:translateX(-10px); } 40%,60%{ transform:translateX(10px); }
+  }
+  .lock-title{ color:var(--text); font-size:20px; font-weight:700; }
+  .lock-dots{ display:flex; gap:12px; }
+  .lock-dot{
+    width:14px; height:14px; border-radius:50%; background:var(--panel2);
+    border:2px solid var(--border);
+  }
+  .lock-dot.filled{ background:var(--accent); border-color:var(--accent); }
+  .lock-shapes{ position:relative; width:90vw; max-width:420px; height:70vh; max-height:520px; }
+  .lock-shape{
+    position:absolute; width:62px; height:62px; border-radius:50%; background:var(--panel2);
+    border:2px solid var(--border); font-size:28px; display:flex; align-items:center;
+    justify-content:center; transform:translate(-50%,-50%);
+  }
+  .lock-shape.correct{ border-color:var(--accent); background:var(--accent-dim); }
+  .status-pill{ font-size:12px; padding:4px 10px; border-radius:999px; display:inline-block; }
+  .status-pill.ok{ background:var(--accent-dim); color:var(--accent); }
+  .status-pill.missing{ background:#3a1d1d; color:var(--danger); }
+  main{ padding:4px 16px 140px; max-width:560px; margin:0 auto; }
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  .card{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:14px 14px; margin-bottom:10px;
+  }
+  .todo-row{
+    display:flex; align-items:flex-start; gap:14px; padding:14px 2px 14px 12px;
+    border-bottom:1px solid var(--border); border-left:4px solid transparent;
+  }
+  .todo-row:last-child{ border-bottom:none; }
+  .todo-row.pri-urgent{ border-left-color:#ff5c5c; }
+  .todo-row.pri-high{ border-left-color:#ffa445; }
+  .todo-row.pri-normal{ border-left-color:transparent; }
+  .todo-row.pri-low{ border-left-color:var(--border); }
+  .check{
+    width:26px; height:26px; border-radius:8px; border:2px solid var(--border);
+    flex:0 0 auto; display:flex; align-items:center; justify-content:center; cursor:pointer;
+    background:var(--panel2); margin-top:2px;
+  }
+  .check.done{ background:var(--accent); border-color:var(--accent); }
+  .check.done::after{ content:"✓"; color:#082a26; font-size:16px; font-weight:800; }
+  .todo-main{ flex:1; min-width:0; }
+  .todo-text{ font-size:17px; line-height:1.45; }
+  .todo-text.done{ color:var(--muted); text-decoration:line-through; }
+  .row-controls{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .priority-select{
+    font-size:12px; font-weight:600; border-radius:999px;
+    padding:4px 10px; border:1px solid var(--border); background:var(--panel2);
+    color:var(--muted); appearance:none; -webkit-appearance:none;
+  }
+  .priority-select.pri-urgent{ color:#ff5c5c; border-color:#ff5c5c; }
+  .priority-select.pri-high{ color:#ffa445; border-color:#ffa445; }
+  .date-input{
+    font-size:12px; font-weight:600; border-radius:999px;
+    padding:4px 10px; border:1px solid var(--border); background:var(--panel2);
+    color:var(--muted); color-scheme:dark;
+  }
+  .del{ color:var(--muted); background:none; border:none; font-size:20px; padding:6px 8px; cursor:pointer; }
+  .empty{ color:var(--muted); font-size:15px; padding:18px 4px; text-align:center; }
+
+  .group-label{
+    color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.6px;
+    font-weight:700; margin:18px 0 8px 4px;
+  }
+  .group-label.danger{ color:var(--danger); }
+  .subgroup-label{ color:var(--muted); font-size:12px; font-weight:600; margin:10px 0 6px 4px; }
+  .subgroup-label:first-child{ margin-top:0; }
+  .topic-group{ margin-bottom:4px; }
+  .topic-group summary.subgroup-label{
+    cursor:pointer; list-style:none; font-size:14px; color:var(--text);
+    padding:4px 4px; border-radius:8px;
+  }
+  .topic-group summary.subgroup-label::-webkit-details-marker{ display:none; }
+  .topic-group summary.subgroup-label::before{ content:"▸ "; color:var(--accent); }
+  .topic-group[open] > summary.subgroup-label::before{ content:"▾ "; }
+  .subgroup-label.nested{ margin-left:10px; color:var(--muted); font-size:11px; }
+  .all-toolbar{ display:flex; align-items:center; gap:8px; }
+  .all-toolbar .tag-filter-row{ flex:1; padding-bottom:0; }
+  .collapse-all-btn{
+    flex:0 0 auto; background:var(--panel2); border:1px solid var(--border); color:var(--muted);
+    border-radius:999px; padding:7px 14px; font-size:12px; font-weight:600; white-space:nowrap;
+    margin-bottom:14px;
+  }
+  .search-box{
+    width:100%; box-sizing:border-box; background:var(--panel2); border:1px solid var(--border);
+    border-radius:12px; padding:12px 14px; font-size:15px; color:var(--text); margin-bottom:12px;
+  }
+  .search-box::placeholder{ color:var(--muted); }
+  .quick-dates{ display:flex; gap:8px; overflow-x:auto; }
+  .quick-dates.hidden{ display:none; }
+  .quick-dates button{
+    background:var(--panel2); border:1px solid var(--border); color:var(--muted);
+    border-radius:999px; padding:8px 14px; font-size:13px; white-space:nowrap;
+  }
+  .quick-dates button.active{ background:var(--accent-dim); color:var(--accent); border-color:var(--accent); }
+  .nav-badge{
+    background:#ff5c5c; color:#fff; font-size:11px; font-weight:700;
+    border-radius:999px; padding:1px 6px; margin-left:6px; vertical-align:middle;
+  }
+  .tag-filter-row{ display:flex; gap:8px; overflow-x:auto; padding:2px 2px 14px; }
+  .tag-chip{
+    background:var(--panel2); border:1px solid var(--border); color:var(--muted);
+    border-radius:999px; padding:7px 14px; font-size:13px; white-space:nowrap; cursor:pointer;
+  }
+  .tag-chip.active{ background:var(--accent-dim); color:var(--accent); border-color:var(--accent); }
+  .tag-pill{
+    background:var(--panel2); color:var(--accent); font-size:12px; font-weight:600;
+    padding:3px 9px; border-radius:999px; margin-left:8px; white-space:nowrap;
+  }
+  .group-pill{
+    background:var(--panel2); color:var(--muted); font-size:12px; font-weight:600;
+    padding:3px 9px; border-radius:999px; margin-left:8px; white-space:nowrap;
+    border:1px solid var(--border);
+  }
+
+  .add-bar{
+    position:fixed; left:0; right:0; bottom:0; padding:10px 16px calc(14px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg, rgba(11,13,16,0) 0%, var(--bg) 35%);
+    display:flex; flex-direction:column; gap:8px; max-width:560px; margin:0 auto;
+  }
+  .add-bar.hidden{ display:none; }
+  .add-row{ display:flex; gap:8px; align-items:center; }
+  .add-bar input[type=text]{
+    flex:1; background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    border-radius:14px; padding:13px 14px; font-size:15px; outline:none;
+  }
+  .round-btn{
+    width:46px; height:46px; border-radius:50%; border:none; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center; font-size:19px; cursor:pointer;
+  }
+  .mic-btn{ background:var(--panel2); color:var(--accent); border:1px solid var(--border); }
+  .mic-btn.listening{ background:var(--danger); color:#2a0c0c; animation:pulse 1s infinite; }
+  .send-btn{ background:var(--accent); color:#082a26; font-weight:700; }
+  @keyframes pulse{ 0%{opacity:1;} 50%{opacity:.55;} 100%{opacity:1;} }
+
+  /* calendar */
+  .cal-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .cal-head button{ background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:8px 12px; font-size:14px; }
+  .cal-head .label{ font-weight:600; font-size:15px; }
+  .cal-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
+  .cal-dow{ text-align:center; font-size:11px; color:var(--muted); padding-bottom:4px; }
+  .cal-day{
+    aspect-ratio:1; border-radius:10px; background:var(--panel); border:1px solid var(--border);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:13px;
+    cursor:pointer; position:relative; color:var(--text);
+  }
+  .cal-day.other{ opacity:.25; }
+  .cal-day.today{ border-color:var(--accent); color:var(--accent); font-weight:700; }
+  .cal-day.selected{ background:var(--accent-dim); border-color:var(--accent); }
+  .cal-day .dot{ width:5px; height:5px; border-radius:50%; background:var(--accent); position:absolute; bottom:6px; }
+
+  /* ask */
+  .chat{ display:flex; flex-direction:column; gap:10px; }
+  .bubble{ max-width:88%; padding:11px 14px; border-radius:16px; font-size:14.5px; line-height:1.4; white-space:pre-wrap; }
+  .bubble.user{ align-self:flex-end; background:var(--accent-dim); border:1px solid var(--accent); border-bottom-right-radius:4px; }
+  .bubble.assistant{ align-self:flex-start; background:var(--panel); border:1px solid var(--border); border-bottom-left-radius:4px; }
+  .bubble.pending{ color:var(--muted); font-style:italic; }
+  .section-label{ color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.6px; margin:14px 0 8px 4px; font-weight:700; }
+
+  /* chat history (like a Claude chat sidebar) */
+  .ask-toolbar{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .chat-tool-btn{ background:var(--panel2); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:8px 12px; font-size:13px; font-weight:600; cursor:pointer; }
+  .history-overlay{ position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.5); z-index:20; opacity:0; pointer-events:none; transition:opacity .2s; }
+  .history-overlay.open{ opacity:1; pointer-events:auto; }
+  .history-panel{
+    position:fixed; top:0; bottom:0; left:0; width:78%; max-width:300px;
+    background:var(--panel); border-right:1px solid var(--border); z-index:21;
+    transform:translateX(-100%); transition:transform .22s ease; display:flex; flex-direction:column;
+    padding-top:env(safe-area-inset-top);
+  }
+  .history-panel.open{ transform:translateX(0); }
+  .history-header{ display:flex; align-items:center; justify-content:space-between; padding:16px 14px 10px; border-bottom:1px solid var(--border); }
+  .history-header span{ font-weight:700; font-size:15px; }
+  .history-header button{ background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer; }
+  .history-list{ flex:1; overflow-y:auto; padding:8px; }
+  .history-item{ display:flex; align-items:center; gap:8px; padding:12px 10px; border-radius:10px; cursor:pointer; margin-bottom:4px; }
+  .history-item.active{ background:var(--accent-dim); }
+  .history-item .h-title{ flex:1; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .history-item .h-del{ background:none; border:none; color:var(--muted); font-size:15px; cursor:pointer; padding:2px 6px; }
+
+  /* google calendar (read-only) */
+  .gcal-badge{ font-size:10px; color:#8ab4f8; border:1px solid #2b4a74; background:#132235; padding:2px 6px; border-radius:6px; margin-left:8px; flex:0 0 auto; }
+  .cal-day .dot.gcal{ background:#8ab4f8; }
+  .cal-day .dots{ display:flex; gap:3px; position:absolute; bottom:6px; }
+  .cal-day .dots .dot{ position:static; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Todo Assistant</h1>
+  <div class="date" id="headerDate"></div>
+</header>
+
+<nav>
+  <button data-view="today" class="active">Today</button>
+  <button data-view="calendar">Calendar</button>
+  <button data-view="all">All<span class="nav-badge" id="allBadge" style="display:none"></span></button>
+  <button data-view="ask">Ask</button>
+  <button data-view="settings">⚙</button>
+</nav>
+
+<main>
+
+  <!-- TODAY -->
+  <section class="view active" id="view-today">
+    <div class="card"><div id="todayList"></div></div>
+  </section>
+
+  <!-- CALENDAR -->
+  <section class="view" id="view-calendar">
+    <div class="card">
+      <div class="cal-head">
+        <button id="calPrev">‹</button>
+        <div class="label" id="calLabel"></div>
+        <button id="calNext">›</button>
+      </div>
+      <div class="cal-grid" id="calDow"></div>
+      <div class="cal-grid" id="calGrid" style="margin-top:5px;"></div>
+    </div>
+    <div class="section-label" id="selectedDayLabel"></div>
+    <div class="card"><div id="selectedDayGcalList"></div><div id="selectedDayList"></div></div>
+  </section>
+
+  <!-- ALL -->
+  <section class="view" id="view-all">
+    <input type="text" id="searchBox" class="search-box" placeholder="Search all tasks…" autocomplete="off">
+    <div class="all-toolbar">
+      <div class="tag-filter-row" id="tagFilterRow"></div>
+      <button class="collapse-all-btn" id="collapseAllBtn">Collapse all</button>
+      <button class="collapse-all-btn" id="expandAllBtn">Expand all</button>
+      <button class="collapse-all-btn" id="newGroupBtn">+ New group</button>
+    </div>
+    <div id="searchResults"></div>
+    <div id="allList"></div>
+    <div class="section-label">Someday / No date</div>
+    <div id="somedayList"></div>
+  </section>
+
+  <!-- ASK -->
+  <section class="view" id="view-ask">
+    <div class="ask-toolbar">
+      <button class="chat-tool-btn" id="historyBtn">☰ Chats</button>
+      <button class="chat-tool-btn" id="newChatBtn">+ New chat</button>
+    </div>
+    <div class="chat" id="chatLog"></div>
+  </section>
+
+  <div class="history-overlay" id="historyOverlay"></div>
+  <div class="history-panel" id="historyPanel">
+    <div class="history-header">
+      <span>Chats</span>
+      <button id="closeHistoryBtn">✕</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <section class="view" id="view-settings">
+    <div class="card">
+      <div class="settings-row">
+        <label>Ask uses</label>
+        <select id="modelModeSelect">
+          <option value="cloud">Cloud (Claude, needs internet + API key)</option>
+          <option value="local">Local (on-device, offline, experimental)</option>
+        </select>
+        <div class="hint">Local runs a small model directly on this phone — no internet needed, but much slower and lower quality than Claude. First reply after switching takes longer while it loads.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="settings-row">
+        <label>Anthropic API key <span id="keyStatus" class="status-pill missing">not set</span></label>
+        <input type="password" id="apiKeyInput" placeholder="sk-ant-..." autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="hint">Stored only on this device (localStorage), never sent anywhere but api.anthropic.com. Get one at console.anthropic.com → API Keys.</div>
+      </div>
+      <button class="save-btn" id="saveKeyBtn">Save key</button>
+    </div>
+    <div class="card">
+      <div class="settings-row">
+        <label>Google Calendar (read-only) <span id="gcalStatus" class="status-pill missing">not set</span></label>
+        <input type="text" id="gcalUrlInput" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="hint">From Google Calendar (on a computer) → Settings → your calendar → "Secret address in iCal format". Read-only: shows your Google events in the Calendar tab, but Google events can't be edited here.</div>
+      </div>
+      <button class="save-btn" id="saveGcalBtn">Save calendar link</button>
+      <div class="hint" id="gcalSyncStatus" style="margin-top:10px;"></div>
+    </div>
+    <div class="card" id="quickControlsCard" style="display:none;">
+      <div class="settings-row">
+        <label>Quick controls</label>
+        <div class="hint">Kiosk mode blocks the swipe-down notification/quick-settings shade, so these replace it.</div>
+      </div>
+      <div class="quick-control-row">
+        <span>Wi-Fi</span>
+        <button class="toggle-btn" id="wifiToggleBtn">…</button>
+      </div>
+      <div class="quick-control-row">
+        <span>Airplane mode</span>
+        <button class="toggle-btn" id="airplaneToggleBtn">…</button>
+      </div>
+      <div class="quick-control-row">
+        <span>Bluetooth</span>
+        <button class="toggle-btn" id="btToggleBtn">…</button>
+      </div>
+      <div class="quick-control-row">
+        <span>Flashlight</span>
+        <button class="toggle-btn" id="torchToggleBtn">Off</button>
+      </div>
+      <div class="quick-control-row">
+        <span>Brightness</span>
+        <input type="range" id="brightnessSlider" min="0.05" max="1" step="0.05">
+      </div>
+      <div class="settings-row" style="margin-top:8px;">
+        <div class="hint">Need to change the keyboard's own settings (like key sounds)? Kiosk mode normally blocks opening any other app, but this opens it briefly, on purpose.</div>
+      </div>
+      <button class="save-btn" id="keyboardSettingsBtn" style="margin-top:8px;">Open keyboard settings</button>
+      <button class="save-btn" id="soundSettingsBtn" style="margin-top:8px;">Open system sound settings</button>
+    </div>
+    <div class="card" id="wifiListCard" style="display:none;">
+      <div class="settings-row">
+        <label>Wi-Fi networks</label>
+        <div class="hint">Scan for nearby networks and connect with a password, right from here.</div>
+      </div>
+      <button class="save-btn" id="scanWifiBtn">Scan for networks</button>
+      <div id="wifiNetworkList" style="margin-top:10px;"></div>
+    </div>
+    <div class="card" id="kioskCard" style="display:none;">
+      <div class="settings-row">
+        <label>Kiosk mode <span class="status-pill ok">on</span></label>
+        <div class="hint">This app is locked to the foreground and the notification shade is blocked. Turning this off removes that lock (and the device's admin status) — it does not affect the todo list, this app, or whether it's still the Home app.</div>
+      </div>
+      <button class="save-btn" id="disableKioskBtn">Turn off kiosk mode</button>
+    </div>
+    <div class="card">
+      <div class="settings-row">
+        <label>Custom unlock <span class="status-pill missing" id="unlockStatus">off</span></label>
+        <div class="hint">Replaces the usual PIN/pattern with your own tap order over scattered shapes, scrambled fresh each time. Pick 3–6 in order below, then save.</div>
+      </div>
+      <div class="unlock-palette" id="unlockPalette"></div>
+      <div class="hint" id="unlockPreview" style="margin-top:8px;">Tap shapes above to build your code…</div>
+      <div style="display:flex; gap:10px; margin-top:10px;">
+        <button class="save-btn" id="unlockResetBtn" style="flex:1; background:var(--panel2); color:var(--text);">Clear</button>
+        <button class="save-btn" id="unlockSaveBtn" style="flex:1;">Save unlock code</button>
+      </div>
+      <button class="save-btn" id="unlockTestBtn" style="margin-top:10px; background:var(--panel2); color:var(--text);">Test it</button>
+      <button class="save-btn" id="unlockDisableBtn" style="margin-top:10px; display:none; background:var(--panel2); color:var(--text);">Turn off custom unlock</button>
+    </div>
+    <div class="card">
+      <div class="settings-row">
+        <label>Everything else</label>
+        <div class="hint">Tasks are stored only on this phone (localStorage) — no server, no network needed for the todo list, calendar, or add/check/delete. Only "Ask" needs internet, to reach Claude directly.</div>
+      </div>
+    </div>
+  </section>
+
+<div id="lockOverlay" class="lock-overlay" style="display:none;">
+  <div class="lock-title">Unlock</div>
+  <div class="lock-dots" id="lockDots"></div>
+  <div class="lock-shapes" id="lockShapes"></div>
+</div>
+
+</main>
+
+<div class="add-bar" id="addBar">
+  <div class="quick-dates" id="quickDates">
+    <button data-qd="today">Today</button>
+    <button data-qd="tomorrow">Tomorrow</button>
+    <button data-qd="week">Next week</button>
+    <button data-qd="someday">Someday</button>
+  </div>
+  <div class="add-row">
+    <button class="round-btn mic-btn" id="micBtn" title="Voice">🎤</button>
+    <input type="text" id="inputField" placeholder="Add a task…" autocomplete="off">
+    <button class="round-btn send-btn" id="sendBtn">↑</button>
+  </div>
+</div>
+
+<script src="capacitor.js"></script>
+<script>
+// Fully local + direct-to-Anthropic: no local server, no LAN dependency.
+// Tasks live in this device's localStorage. "Ask" calls api.anthropic.com
+// directly from the phone using a key you paste in Settings.
+const ANTHROPIC_MODEL = "claude-haiku-5-5";
+const TODOS_KEY = "todo_assistant_todos_v1";
+// Group names created ahead of time, before any task uses them — kept
+// separate from the todos themselves so an empty group doesn't vanish.
+const EXTRA_GROUPS_KEY = "todo_assistant_extra_groups_v1";
+function getExtraGroups(){
+  try{ return JSON.parse(localStorage.getItem(EXTRA_GROUPS_KEY) || "[]"); }catch(e){ return []; }
+}
+function addExtraGroup(name){
+  const groups = getExtraGroups();
+  if(!groups.includes(name)) groups.push(name);
+  localStorage.setItem(EXTRA_GROUPS_KEY, JSON.stringify(groups));
+}
+const MODEL_MODE_KEY = "todo_assistant_model_mode";
+function getModelMode(){ return localStorage.getItem(MODEL_MODE_KEY) || "cloud"; }
+function setModelMode(mode){ localStorage.setItem(MODEL_MODE_KEY, mode); }
+
+const LOCAL_MODEL_PATH = "/storage/emulated/0/Models/model.gguf";
+let localModelLoaded = false;
+
+async function ensureLocalModelLoaded(){
+  if(localModelLoaded) return true;
+  const LocalLlm = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalLlm;
+  if(!LocalLlm) return false;
+  try{
+    const { loaded } = await LocalLlm.isLoaded();
+    if(loaded){ localModelLoaded = true; return true; }
+    await LocalLlm.loadModel({ path: LOCAL_MODEL_PATH, contextSize: 1024 });
+    localModelLoaded = true;
+    return true;
+  }catch(e){
+    return false;
+  }
+}
+
+async function askLocal(message, pending, chat){
+  const LocalLlm = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalLlm;
+  if(!LocalLlm){
+    pending.classList.remove("pending");
+    pending.textContent = "Local model isn't available on this build.";
+    return;
+  }
+  pending.textContent = "loading local model… (first time can take a bit)";
+  const ok = await ensureLocalModelLoaded();
+  if(!ok){
+    pending.classList.remove("pending");
+    pending.textContent = `Couldn't load the local model. Make sure the file exists at ${LOCAL_MODEL_PATH}.`;
+    return;
+  }
+  pending.textContent = "thinking… (on-device, can be slow)";
+  try{
+    const { text } = await LocalLlm.generate({ prompt: message, maxTokens: 200 });
+    pending.classList.remove("pending");
+    pending.textContent = text || "No response.";
+    chat.messages.push({ role: "assistant", content: text || "No response." });
+    persistChats();
+    renderHistoryList();
+  }catch(e){
+    pending.classList.remove("pending");
+    pending.textContent = "Local generation failed: " + (e && e.message ? e.message : "unknown error");
+  }
+}
+
+const API_KEY_STORAGE_KEY = "todo_assistant_anthropic_key";
+
+function getApiKey(){ return localStorage.getItem(API_KEY_STORAGE_KEY) || ""; }
+function setApiKey(key){ localStorage.setItem(API_KEY_STORAGE_KEY, key); }
+
+// Capacitor's bridge script (loaded above, present only inside the packaged
+// app, not in a plain browser) injects native plugins onto window.Capacitor.
+const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const NativeSpeech = isNative ? window.Capacitor.Plugins.SpeechRecognition : null;
+const NativeFilesystem = isNative ? window.Capacitor.Plugins.Filesystem : null;
+const NativeNotifications = isNative ? window.Capacitor.Plugins.LocalNotifications : null;
+// Same folder Syncthing already shares with the computer (see ~/TodoSync
+// there), so tasks sync across devices with no server of our own involved.
+const TODOS_PATH = "TodoSync/todos.json";
+
+let state = {
+  view: "today",
+  calMonth: new Date(),
+  selectedDate: fmtDate(new Date()),
+  todos: [],
+  chats: [],
+  activeChatId: null,
+  gcalEvents: [],
+  allTagFilter: null,
+  groupOpen: {},
+  quickAddDate: null,
+};
+
+function fmtDate(d){
+  const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,"0"), day=String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
+}
+function todayStr(){ return fmtDate(new Date()); }
+function niceDate(dateStr){
+  if(!dateStr || dateStr==="someday") return "Someday";
+  const [y,m,d]=dateStr.split("-").map(Number);
+  const dt=new Date(y,m-1,d);
+  return dt.toLocaleDateString(undefined,{weekday:"long", month:"long", day:"numeric"});
+}
+
+document.getElementById("headerDate").textContent = niceDate(todayStr());
+
+// ---------- navigation ----------
+document.querySelectorAll("nav button").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+    btn.classList.add("active");
+    document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+    const view = btn.dataset.view;
+    document.getElementById("view-"+view).classList.add("active");
+    state.view = view;
+    const addBar = document.getElementById("addBar");
+    const input = document.getElementById("inputField");
+    if(view==="ask"){
+      input.placeholder = "Ask Claude anything…";
+      addBar.classList.remove("hidden");
+    } else if(view==="settings"){
+      addBar.classList.add("hidden");
+    } else {
+      input.placeholder = view==="calendar" ? `Add to ${niceDate(state.selectedDate)}…` : "Add a task…";
+      addBar.classList.remove("hidden");
+    }
+    const quickDates = document.getElementById("quickDates");
+    if(view==="today" || view==="all"){
+      quickDates.classList.remove("hidden");
+      updateQuickDatePlaceholder();
+    } else {
+      quickDates.classList.add("hidden");
+    }
+    if(view==="calendar" && getGcalUrl()){
+      // Refresh in the background — re-render once it lands, but don't
+      // block showing the (possibly slightly stale) cached view now.
+      fetchGcalEvents().then(renderCalendar);
+    }
+  });
+});
+
+// Lets a task be added with a specific date without switching to the
+// Calendar tab first. Tapping a chip doesn't do anything visible by
+// itself — it only changes where the *next* task you type goes, so the
+// input's placeholder spells that out (e.g. "Add a task for Tomorrow…")
+// and resets back to "Today" after each add, so the choice doesn't
+// silently stay stuck on an old selection.
+const QUICK_DATE_LABEL = { today: "Today", tomorrow: "Tomorrow", week: "next week", someday: "Someday" };
+document.querySelectorAll("#quickDates button").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    document.querySelectorAll("#quickDates button").forEach(b=>b.classList.remove("active"));
+    btn.classList.add("active");
+    state.quickAddDate = btn.dataset.qd;
+    updateQuickDatePlaceholder();
+  });
+});
+function updateQuickDatePlaceholder(){
+  const input = document.getElementById("inputField");
+  if(state.view!=="today" && state.view!=="all") return;
+  const label = QUICK_DATE_LABEL[state.quickAddDate] || "Today";
+  input.placeholder = `Add a task for ${label}…`;
+}
+function resetQuickDate(){
+  state.quickAddDate = "today";
+  document.querySelectorAll("#quickDates button").forEach(b=> b.classList.toggle("active", b.dataset.qd==="today"));
+  updateQuickDatePlaceholder();
+}
+function quickAddDateValue(){
+  switch(state.quickAddDate){
+    case "today": return todayStr();
+    case "tomorrow": { const d=new Date(); d.setDate(d.getDate()+1); return fmtDate(d); }
+    case "week": { const d=new Date(); d.setDate(d.getDate()+7); return fmtDate(d); }
+    case "someday": return "someday";
+    default: return null;
+  }
+}
+
+// One-time seed from the Proxmox homelab to-do import, so it's not lost
+// moving from the old server-backed version to this fully local one.
+const SEED_TODOS = [
+  {"id":"seed001","text":"[Setup] Pick a theme color","date":"someday","done":false,"createdAt":"2026-01-01T00:00:00.000Z"},
+  {"id":"seed002","text":"[Setup] Set your Anthropic API key in Settings","date":"someday","done":false,"createdAt":"2026-01-01T00:00:00.000Z"},
+  {"id":"seed003","text":"[Setup] Add your Google Calendar secret iCal link","date":"someday","done":false,"createdAt":"2026-01-01T00:00:00.000Z"},
+  {"id":"seed004","text":"[Groceries] Milk, eggs, bread","date":"someday","done":false,"createdAt":"2026-01-01T00:00:00.000Z"},
+  {"id":"seed005","text":"[Groceries] Coffee beans","date":"someday","done":false,"createdAt":"2026-01-01T00:00:00.000Z"},
+  {"id":"seed006","text":"[Home] Water the plants","date":"someday","done":false,"createdAt":"2026-01-01T00:00:00.000Z"},
+  {"id":"seed007","text":"Try asking the assistant a question in the Ask tab","date":"someday","done":false,"createdAt":"2026-01-01T00:00:00.000Z"}
+];
+
+// ---------- data ----------
+// On the native app: a file in the phone's own storage, in the folder
+// Syncthing already shares with the computer — tasks sync across devices
+// with zero server of our own. In a plain browser (testing): localStorage.
+async function ensureStoragePermission(){
+  if(!NativeFilesystem) return;
+  try{
+    const status = await NativeFilesystem.checkPermissions();
+    if(status.publicStorage !== "granted"){
+      await NativeFilesystem.requestPermissions();
+    }
+  }catch(e){ /* older/newer plugin versions may not need this at all */ }
+}
+
+async function readTodosFile(){
+  const result = await NativeFilesystem.readFile({
+    path: TODOS_PATH,
+    directory: "EXTERNAL_STORAGE",
+    encoding: "utf8",
+  });
+  return JSON.parse(result.data);
+}
+
+async function writeTodosFile(todos){
+  await NativeFilesystem.writeFile({
+    path: TODOS_PATH,
+    directory: "EXTERNAL_STORAGE",
+    encoding: "utf8",
+    data: JSON.stringify(todos, null, 2),
+  });
+}
+
+async function loadTodos(){
+  if(NativeFilesystem){
+    await ensureStoragePermission();
+    try{
+      state.todos = await readTodosFile();
+    }catch(e){
+      // File doesn't exist yet (first run, before Syncthing has synced it) —
+      // seed it so this device and the computer start from the same list.
+      state.todos = SEED_TODOS;
+      try{ await writeTodosFile(state.todos); }catch(e2){ /* ignore */ }
+    }
+  } else {
+    if(localStorage.getItem(TODOS_KEY) === null){
+      localStorage.setItem(TODOS_KEY, JSON.stringify(SEED_TODOS));
+    }
+    try{
+      state.todos = JSON.parse(localStorage.getItem(TODOS_KEY) || "[]");
+    }catch(e){
+      state.todos = [];
+    }
+  }
+  renderToday();
+  renderAll();
+  renderCalendar();
+  syncNotifications();
+}
+
+// A reminder notification at 9am on a task's due date — reschedule-from-
+// scratch each time rather than tracking diffs, since the todo list is
+// small and this keeps the logic simple and self-correcting.
+function notifHash(id){
+  let h = 0;
+  for(let i=0;i<id.length;i++) h = (h*31 + id.charCodeAt(i)) | 0;
+  return (Math.abs(h) % 2147483646) + 1;
+}
+
+async function ensureNotifPermission(){
+  if(!NativeNotifications) return;
+  try{
+    const perm = await NativeNotifications.checkPermissions();
+    if(perm.display !== "granted") await NativeNotifications.requestPermissions();
+  }catch(e){ /* best-effort */ }
+}
+
+async function syncNotifications(){
+  if(!NativeNotifications) return;
+  try{
+    const pending = await NativeNotifications.getPending();
+    if(pending.notifications.length){
+      await NativeNotifications.cancel({ notifications: pending.notifications.map(n=>({id:n.id})) });
+    }
+    const today = todayStr();
+    const upcoming = state.todos.filter(t=> !t.done && t.date && t.date !== "someday" && t.date >= today);
+    const notifications = upcoming.map(t=>{
+      const [y,m,d] = t.date.split("-").map(Number);
+      const { clean } = extractTags(extractBracketGroup(t.text).rest);
+      return {
+        id: notifHash(t.id),
+        title: t.date===today ? "Due today" : "Todo reminder",
+        body: clean,
+        schedule: { at: new Date(y, m-1, d, 9, 0, 0) },
+      };
+    });
+    if(notifications.length) await NativeNotifications.schedule({ notifications });
+  }catch(e){ /* best-effort — reminders aren't critical path */ }
+}
+
+async function persistTodos(){
+  if(NativeFilesystem){
+    try{ await writeTodosFile(state.todos); }catch(e){ /* best-effort */ }
+  } else {
+    localStorage.setItem(TODOS_KEY, JSON.stringify(state.todos));
+  }
+}
+
+function genId(){
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+const PRIORITIES = ["urgent", "high", "normal", "low"];
+const PRIORITY_WEIGHT = { urgent: 0, high: 1, normal: 2, low: 3 };
+const PRIORITY_LABEL = { urgent: "Urgent", high: "High", normal: "Normal", low: "Low" };
+
+// New tasks start at a sensible default importance so the dropdown isn't
+// always "Normal" — words that signal urgency bump it up automatically;
+// the person can still override it from the dropdown afterward.
+function inferPriority(text){
+  if(/\b(urgent|asap|critical|emergency)\b/i.test(text)) return "urgent";
+  if(/\b(important|deadline|due|must)\b/i.test(text)) return "high";
+  return "normal";
+}
+
+function getPriority(t){
+  return t.priority || inferPriority(t.text);
+}
+
+// Sorts by priority (urgent first) while preserving the original relative
+// order within the same priority — a plain .sort() isn't guaranteed stable
+// on this old WebView's JS engine, so order is decorated in first.
+function sortByPriority(items){
+  return items
+    .map((t, i)=>({ t, i }))
+    .sort((a,b)=> (PRIORITY_WEIGHT[getPriority(a.t)] - PRIORITY_WEIGHT[getPriority(b.t)]) || (a.i - b.i))
+    .map(x=>x.t);
+}
+
+async function addTodo(text, date){
+  if(!text.trim()) return;
+  state.todos.push({
+    id: genId(),
+    text: text.trim(),
+    date: date || "someday",
+    done: false,
+    priority: inferPriority(text),
+    createdAt: new Date().toISOString(),
+  });
+  await persistTodos();
+  await loadTodos();
+}
+
+async function setPriority(id, priority){
+  const t = state.todos.find(t=>t.id===id);
+  if(t){ t.priority = priority; await persistTodos(); await loadTodos(); }
+}
+
+const REPEATS = ["none", "daily", "weekly", "monthly"];
+const REPEAT_LABEL = { none: "Doesn't repeat", daily: "Repeats daily", weekly: "Repeats weekly", monthly: "Repeats monthly" };
+
+async function setRepeat(id, repeat){
+  const t = state.todos.find(t=>t.id===id);
+  if(t){ t.repeat = repeat === "none" ? null : repeat; await persistTodos(); await loadTodos(); }
+}
+
+// Lets an existing task's due date be set or changed directly from its row
+// (the date picker clears to show "someday" when emptied out).
+async function setDueDate(id, dateStr){
+  const t = state.todos.find(t=>t.id===id);
+  if(t){ t.date = dateStr || "someday"; await persistTodos(); await loadTodos(); }
+}
+
+// All distinct "[Group]" bracket labels currently in use, so the move-to-
+// group picker can list them without the user having to retype one by hand.
+function getAllGroupKeys(){
+  const keys = new Set();
+  state.todos.forEach(t=>{
+    const g = extractBracketGroup(t.text).group;
+    if(g) keys.add(g);
+  });
+  getExtraGroups().forEach(g=> keys.add(g));
+  return Array.from(keys).sort((a,b)=>a.localeCompare(b));
+}
+
+// Moves a task into a group by rewriting its "[Group]" bracket prefix (or
+// removing it, for "No group") while leaving the rest of the text alone.
+async function setGroup(id, groupKey){
+  const t = state.todos.find(t=>t.id===id);
+  if(!t) return;
+  const { rest } = extractBracketGroup(t.text);
+  t.text = groupKey ? `[${groupKey}] ${rest}` : rest;
+  await persistTodos();
+  await loadTodos();
+}
+
+function nextRepeatDate(dateStr, repeat){
+  const base = (dateStr && dateStr !== "someday") ? new Date(dateStr+"T00:00:00") : new Date();
+  const start = base < new Date(todayStr()+"T00:00:00") ? new Date(todayStr()+"T00:00:00") : base;
+  if(repeat === "daily") start.setDate(start.getDate()+1);
+  else if(repeat === "weekly") start.setDate(start.getDate()+7);
+  else if(repeat === "monthly") start.setMonth(start.getMonth()+1);
+  return fmtDate(start);
+}
+
+async function toggleTodo(id, done){
+  const t = state.todos.find(t=>t.id===id);
+  if(!t) return;
+  // A recurring task doesn't stay checked off — completing it just rolls
+  // its date forward to the next occurrence and un-checks it, so it
+  // reappears instead of needing to be retyped each time.
+  if(done && t.repeat){
+    t.date = nextRepeatDate(t.date, t.repeat);
+    t.done = false;
+  } else {
+    t.done = done;
+  }
+  await persistTodos();
+  await loadTodos();
+}
+
+async function deleteTodo(id){
+  state.todos = state.todos.filter(t=>t.id!==id);
+  await persistTodos();
+  await loadTodos();
+}
+
+// ---------- google calendar (read-only, via "secret iCal address") ----------
+const GCAL_URL_KEY = "todo_assistant_gcal_url";
+const GCAL_CACHE_KEY = "todo_assistant_gcal_cache_v1";
+function getGcalUrl(){ return localStorage.getItem(GCAL_URL_KEY) || ""; }
+function setGcalUrl(url){ localStorage.setItem(GCAL_URL_KEY, url); }
+
+function icsUnfold(text){
+  // Continuation lines start with a space or tab; join them onto the
+  // previous line per the iCalendar spec (RFC 5545).
+  return text.replace(/\r\n/g, "\n").split("\n").reduce((lines, line)=>{
+    if((line.startsWith(" ") || line.startsWith("\t")) && lines.length){
+      lines[lines.length-1] += line.slice(1);
+    } else if(line.length){
+      lines.push(line);
+    }
+    return lines;
+  }, []);
+}
+
+function icsParseDate(value){
+  // "20261225" (all-day) or "20261225T100000Z" (UTC) / "20261225T100000" (floating/local)
+  const m = value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
+  if(!m) return null;
+  const [, y, mo, d, hh, mm, ss, z] = m;
+  if(hh !== undefined && z){
+    // A trailing "Z" means this timestamp is UTC — convert properly so the
+    // calendar date shown matches the phone's local timezone, instead of
+    // the UTC date (which can land on the wrong day, e.g. a class at
+    // 5am UTC Tuesday is still Monday evening in US timezones).
+    return new Date(Date.UTC(Number(y), Number(mo)-1, Number(d), Number(hh), Number(mm), Number(ss)));
+  }
+  return new Date(Number(y), Number(mo)-1, Number(d), Number(hh||0), Number(mm||0), Number(ss||0));
+}
+
+function parseIcs(text, windowStart, windowEnd){
+  const lines = icsUnfold(text);
+  const events = [];
+  let cur = null;
+  for(const raw of lines){
+    if(raw === "BEGIN:VEVENT"){ cur = {}; continue; }
+    if(raw === "END:VEVENT"){
+      if(cur && cur.dtstart){
+        events.push(cur);
+      }
+      cur = null;
+      continue;
+    }
+    if(!cur) continue;
+    const idx = raw.indexOf(":");
+    if(idx<0) continue;
+    const key = raw.slice(0, idx).split(";")[0];
+    const val = raw.slice(idx+1);
+    if(key==="SUMMARY") cur.summary = val;
+    else if(key==="DTSTART") cur.dtstart = icsParseDate(val);
+    else if(key==="RRULE") cur.rrule = val;
+  }
+
+  // Expand each event into individual calendar dates within the window.
+  // RRULE handling is intentionally simple (no BYDAY/BYMONTHDAY), which
+  // covers the common case of an event repeating on the same weekday it
+  // started on.
+  const out = [];
+  for(const ev of events){
+    if(!ev.dtstart) continue;
+    if(!ev.rrule){
+      if(ev.dtstart >= windowStart && ev.dtstart <= windowEnd){
+        out.push({date: fmtDate(ev.dtstart), title: ev.summary || "(untitled)"});
+      }
+      continue;
+    }
+    // Object.fromEntries isn't available on this phone's old bundled WebView.
+    const parts = {};
+    ev.rrule.split(";").forEach(p=>{
+      const [k, v] = p.split("=");
+      parts[k] = v;
+    });
+    const freqDays = {DAILY:1, WEEKLY:7, MONTHLY:null, YEARLY:null}[parts.FREQ];
+    const interval = Number(parts.INTERVAL || 1);
+    const until = parts.UNTIL ? icsParseDate(parts.UNTIL) : null;
+    const count = parts.COUNT ? Number(parts.COUNT) : null;
+    let n = 0, d = new Date(ev.dtstart);
+    while(d <= windowEnd && (!until || d <= until) && (!count || n < count) && n < 500){
+      if(d >= windowStart){
+        out.push({date: fmtDate(d), title: ev.summary || "(untitled)"});
+      }
+      n++;
+      if(freqDays){
+        d = new Date(d.getTime() + freqDays*interval*86400000);
+      } else if(parts.FREQ==="MONTHLY"){
+        d = new Date(d.getFullYear(), d.getMonth()+interval, d.getDate());
+      } else if(parts.FREQ==="YEARLY"){
+        d = new Date(d.getFullYear()+interval, d.getMonth(), d.getDate());
+      } else {
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+async function fetchGcalEvents(){
+  const url = getGcalUrl();
+  if(!url){ state.gcalEvents = []; state.gcalStatus = ""; return; }
+  const now = new Date();
+  const windowStart = new Date(now.getFullYear(), now.getMonth()-2, 1);
+  const windowEnd = new Date(now.getFullYear(), now.getMonth()+3, 1);
+  try{
+    const res = await fetch(url);
+    if(!res.ok){
+      throw new Error(`Google returned ${res.status} — check the link is the "Secret address in iCal format", not the public one, and that it was copied in full.`);
+    }
+    const text = await res.text();
+    state.gcalEvents = parseIcs(text, windowStart, windowEnd);
+    localStorage.setItem(GCAL_CACHE_KEY, JSON.stringify(state.gcalEvents));
+    state.gcalStatus = `Synced — ${state.gcalEvents.length} event${state.gcalEvents.length===1?"":"s"} found (±2 months).`;
+  }catch(e){
+    // Offline or unreachable — fall back to whatever was cached last time.
+    try{ state.gcalEvents = JSON.parse(localStorage.getItem(GCAL_CACHE_KEY) || "[]"); }
+    catch(e2){ state.gcalEvents = []; }
+    state.gcalStatus = (e && e.message) ? e.message : "Couldn't reach Google — check your internet connection.";
+  }
+}
+
+// A "#tag" anywhere in the text becomes a small pill shown after the task,
+// and a filter chip in the All tab — a lightweight way to group tasks
+// (e.g. "#work", "#home") without a rigid category field.
+function extractTags(text){
+  const tags = [];
+  const clean = text.replace(/#(\w+)/g, (m, tag)=>{ tags.push(tag.toLowerCase()); return ""; }).replace(/\s+/g," ").trim();
+  return { clean: clean || text, tags };
+}
+
+function allTags(){
+  const set = new Set();
+  state.todos.forEach(t=> extractTags(t.text).tags.forEach(tag=>set.add(tag)));
+  return [...set].sort();
+}
+
+// Many existing tasks already start with a "[Category]" prefix (a
+// convention from before this grouping existed) — recognize it so those
+// tasks group automatically instead of needing to be retyped with #tags.
+function extractBracketGroup(text){
+  const m = text.match(/^\[([^\]]+)\]\s*/);
+  if(!m) return { group: null, rest: text };
+  return { group: m[1].trim(), rest: text.slice(m[0].length) };
+}
+
+function renderList(container, items, emptyMsg, opts){
+  const stripBracket = opts && opts.stripBracket;
+  container.innerHTML = "";
+  if(items.length===0){
+    if(emptyMsg) container.innerHTML = `<div class="empty">${emptyMsg}</div>`;
+    return;
+  }
+  const allGroups = getAllGroupKeys();
+  sortByPriority(items).forEach(t=>{
+    const row = document.createElement("div");
+    const priority = getPriority(t);
+    row.className = `todo-row pri-${priority}`;
+    const currentGroup = extractBracketGroup(t.text).group;
+    // Always strip the raw "[Group]" prefix from what's shown — it's an
+    // internal detail now set via the group dropdown, not text to read.
+    // When the surrounding section doesn't already name the group in a
+    // header of its own (stripBracket wasn't explicitly requested by a
+    // grouped-section caller), show it as a small pill instead, so a task
+    // that lives in its own date bucket still visibly carries its group
+    // (e.g. a dated task alone under "This week" that's been moved into
+    // an otherwise-undated "Kali vs AD" group).
+    const base = extractBracketGroup(t.text).rest;
+    const { clean, tags } = extractTags(base);
+    const tagsHtml = tags.map(tag=>`<span class="tag-pill">#${escapeHtml(tag)}</span>`).join("");
+    const groupBadge = (currentGroup && !stripBracket) ? `<span class="group-pill">${escapeHtml(currentGroup)}</span>` : "";
+    const priOptions = PRIORITIES.map(p=>`<option value="${p}" ${p===priority?"selected":""}>${PRIORITY_LABEL[p]}</option>`).join("");
+    const repeat = t.repeat || "none";
+    const repeatOptions = REPEATS.map(r=>`<option value="${r}" ${r===repeat?"selected":""}>${REPEAT_LABEL[r]}</option>`).join("");
+    const groupOptions = `<option value="">No group</option>` +
+      allGroups.map(g=>`<option value="${escapeHtml(g)}" ${g===currentGroup?"selected":""}>${escapeHtml(g)}</option>`).join("") +
+      `<option value="__new__">+ New group…</option>`;
+    row.innerHTML = `
+      <div class="check ${t.done?"done":""}" data-id="${t.id}"></div>
+      <div class="todo-main">
+        <div class="todo-text ${t.done?"done":""}">${escapeHtml(clean)}${groupBadge}${tagsHtml}</div>
+        <div class="row-controls">
+          <select class="priority-select pri-${priority}" data-pri="${t.id}">${priOptions}</select>
+          <select class="priority-select repeat-select" data-repeat="${t.id}">${repeatOptions}</select>
+          <input type="date" class="date-input" data-date="${t.id}" value="${(t.date && t.date!=="someday") ? t.date : ""}">
+          <select class="priority-select group-select" data-group="${t.id}">${groupOptions}</select>
+        </div>
+      </div>
+      <button class="del" data-del="${t.id}">✕</button>
+    `;
+    container.appendChild(row);
+  });
+  container.querySelectorAll(".check").forEach(el=>{
+    el.addEventListener("click", ()=> toggleTodo(el.dataset.id, !el.classList.contains("done")));
+  });
+  container.querySelectorAll("[data-del]").forEach(el=>{
+    el.addEventListener("click", ()=> deleteTodo(el.dataset.del));
+  });
+  container.querySelectorAll("[data-pri]").forEach(el=>{
+    el.addEventListener("change", ()=> setPriority(el.dataset.pri, el.value));
+  });
+  container.querySelectorAll("[data-repeat]").forEach(el=>{
+    el.addEventListener("change", ()=> setRepeat(el.dataset.repeat, el.value));
+  });
+  container.querySelectorAll("[data-date]").forEach(el=>{
+    el.addEventListener("change", ()=> setDueDate(el.dataset.date, el.value));
+  });
+  container.querySelectorAll("[data-group]").forEach(el=>{
+    el.addEventListener("change", ()=>{
+      if(el.value === "__new__"){
+        const name = (prompt("New group name (e.g. Setup, Active Directory):") || "").trim();
+        if(name) setGroup(el.dataset.group, name);
+        else renderAll();
+      } else {
+        setGroup(el.dataset.group, el.value);
+      }
+    });
+  });
+}
+
+// A "[Category · Sub-topic]" prefix splits on the first " · " — when the
+// same category prefix shows up with two or more different sub-topics
+// (e.g. "Job plan · Before Dec 21" and "Job plan · Mar - Apr"), those are
+// clearly the same related topic split across entries, so they get merged
+// under one "Job plan" dropdown instead of staying as separate headers.
+function parseGroupKey(key){
+  const idx = key.indexOf(" · ");
+  if(idx === -1) return { prefix: key, subtopic: null };
+  return { prefix: key.slice(0, idx).trim(), subtopic: key.slice(idx + 3).trim() };
+}
+
+// Like renderList, but when items carry a "[Category]" prefix and there's
+// more than one distinct category, splits them into collapsible, auto-merged
+// topic groups instead of one long flat list.
+function renderGroupedList(container, items, emptyMsg){
+  container.innerHTML = "";
+  if(items.length===0){
+    if(emptyMsg) container.innerHTML = `<div class="empty">${emptyMsg}</div>`;
+    return;
+  }
+  const rawGroups = new Map();
+  items.forEach(t=>{
+    const key = extractBracketGroup(t.text).group || "Other";
+    if(!rawGroups.has(key)) rawGroups.set(key, []);
+    rawGroups.get(key).push(t);
+  });
+  if(rawGroups.size <= 1){
+    const card = document.createElement("div");
+    card.className = "card";
+    container.appendChild(card);
+    renderList(card, items, emptyMsg);
+    return;
+  }
+
+  const prefixMap = new Map();
+  rawGroups.forEach((groupItems, key)=>{
+    const { prefix, subtopic } = parseGroupKey(key);
+    if(!prefixMap.has(prefix)) prefixMap.set(prefix, []);
+    prefixMap.get(prefix).push({ key, subtopic, items: groupItems });
+  });
+
+  const sections = [];
+  prefixMap.forEach((entries, prefix)=>{
+    const distinctSubtopics = new Set(entries.map(e=>e.subtopic).filter(Boolean));
+    if(distinctSubtopics.size >= 2){
+      sections.push({ label: prefix, merged: entries });
+    } else {
+      entries.forEach(e=> sections.push({ label: e.key, merged: null, items: e.items }));
+    }
+  });
+  sections.sort((a,b)=> (a.label==="Other") - (b.label==="Other") || a.label.localeCompare(b.label));
+
+  sections.forEach(sec=>{
+    const count = sec.merged ? sec.merged.reduce((n,e)=>n+e.items.length, 0) : sec.items.length;
+    const groupKey = sec.label;
+    const details = document.createElement("details");
+    details.className = "topic-group";
+    details.dataset.groupKey = groupKey;
+    // Remember whether the person opened/closed this group by hand, so
+    // re-rendering after an edit (e.g. changing a task's priority) doesn't
+    // snap every dropdown back to its default state.
+    details.open = groupKey in state.groupOpen ? state.groupOpen[groupKey] : count <= 3;
+    details.addEventListener("toggle", ()=>{ state.groupOpen[groupKey] = details.open; });
+    const summary = document.createElement("summary");
+    summary.className = "subgroup-label";
+    summary.textContent = `${sec.label} (${count})`;
+    details.appendChild(summary);
+
+    if(sec.merged){
+      sec.merged.forEach(e=>{
+        const sub = document.createElement("div");
+        sub.className = "subgroup-label nested";
+        sub.textContent = e.subtopic || e.key;
+        details.appendChild(sub);
+        const card = document.createElement("div");
+        card.className = "card";
+        details.appendChild(card);
+        renderList(card, e.items, "", { stripBracket: true });
+      });
+    } else {
+      const card = document.createElement("div");
+      card.className = "card";
+      details.appendChild(card);
+      renderList(card, sec.items, "", { stripBracket: sec.label!=="Other" });
+    }
+    container.appendChild(details);
+  });
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function renderToday(){
+  const items = state.todos.filter(t=>t.date===todayStr());
+  renderList(document.getElementById("todayList"), items, "Nothing for today yet.");
+}
+
+// Buckets a dated task relative to today, so the All tab can group tasks
+// instead of dumping everything in one flat list.
+function dateBucket(dateStr){
+  const d = new Date(dateStr+"T00:00:00");
+  const t = new Date(todayStr()+"T00:00:00");
+  const diffDays = Math.round((d-t)/86400000);
+  if(diffDays < 0) return "overdue";
+  if(diffDays === 0) return "today";
+  if(diffDays === 1) return "tomorrow";
+  if(diffDays <= 7) return "week";
+  return "later";
+}
+
+// Forces every topic dropdown to one state by writing it into the
+// remembered open/closed map and doing a full re-render — more reliable
+// on this old WebView than flipping the live <details> elements directly
+// and hoping their "toggle" events fire in the right order.
+function setAllGroupsOpen(open){
+  document.querySelectorAll("#view-all .topic-group").forEach(d=>{
+    state.groupOpen[d.dataset.groupKey] = open;
+  });
+  renderAll();
+}
+document.getElementById("collapseAllBtn").addEventListener("click", ()=> setAllGroupsOpen(false));
+document.getElementById("expandAllBtn").addEventListener("click", ()=> setAllGroupsOpen(true));
+document.getElementById("newGroupBtn").addEventListener("click", ()=>{
+  const name = (prompt("New group name (e.g. Setup, Active Directory):") || "").trim();
+  if(!name) return;
+  addExtraGroup(name);
+  state.groupOpen[name] = true;
+  renderAll();
+});
+
+// Searching flattens everything into one plain list of matches, bypassing
+// the topic/date grouping entirely — grouping helps browsing, but once
+// you know what you're looking for a flat filtered list is faster.
+function applySearchFilter(){
+  const q = document.getElementById("searchBox").value.trim().toLowerCase();
+  const resultsEl = document.getElementById("searchResults");
+  const normalViews = [document.getElementById("allList"), document.getElementById("somedayList")];
+  const somedayLabel = document.querySelector("#view-all .section-label");
+  const toolbar = document.querySelector("#view-all .all-toolbar");
+  if(!q){
+    resultsEl.innerHTML = "";
+    resultsEl.style.display = "none";
+    normalViews.forEach(el=> el.style.display = "");
+    if(somedayLabel) somedayLabel.style.display = "";
+    if(toolbar) toolbar.style.display = "";
+    return;
+  }
+  normalViews.forEach(el=> el.style.display = "none");
+  if(somedayLabel) somedayLabel.style.display = "none";
+  if(toolbar) toolbar.style.display = "none";
+  resultsEl.style.display = "";
+  const matches = state.todos.filter(t=> t.text.toLowerCase().includes(q));
+  const card = document.createElement("div");
+  card.className = "card";
+  resultsEl.innerHTML = "";
+  resultsEl.appendChild(card);
+  renderList(card, matches, `No tasks match "${q}".`);
+}
+document.getElementById("searchBox").addEventListener("input", applySearchFilter);
+
+function renderTagFilters(){
+  const row = document.getElementById("tagFilterRow");
+  const tags = allTags();
+  if(!tags.length){ row.innerHTML = ""; row.style.display = "none"; return; }
+  row.style.display = "flex";
+  row.innerHTML = "";
+  const allChip = document.createElement("button");
+  allChip.className = "tag-chip" + (!state.allTagFilter ? " active" : "");
+  allChip.textContent = "All";
+  allChip.addEventListener("click", ()=>{ state.allTagFilter = null; renderAll(); });
+  row.appendChild(allChip);
+  tags.forEach(tag=>{
+    const chip = document.createElement("button");
+    chip.className = "tag-chip" + (state.allTagFilter===tag ? " active" : "");
+    chip.textContent = "#"+tag;
+    chip.addEventListener("click", ()=>{ state.allTagFilter = (state.allTagFilter===tag ? null : tag); renderAll(); });
+    row.appendChild(chip);
+  });
+}
+
+// Shows any group names the user created with "+ New group" before putting
+// a task in them — otherwise an empty group would be invisible anywhere
+// except inside a task's own group dropdown.
+function appendEmptyGroups(container){
+  const used = new Set();
+  state.todos.forEach(t=>{
+    const g = extractBracketGroup(t.text).group;
+    if(g) used.add(g);
+  });
+  getExtraGroups().filter(key=>!used.has(key)).forEach(key=>{
+    const details = document.createElement("details");
+    details.className = "topic-group";
+    details.dataset.groupKey = key;
+    details.open = key in state.groupOpen ? state.groupOpen[key] : true;
+    details.addEventListener("toggle", ()=>{ state.groupOpen[key] = details.open; });
+    const summary = document.createElement("summary");
+    summary.className = "subgroup-label";
+    summary.textContent = `${key} (0)`;
+    details.appendChild(summary);
+    const hint = document.createElement("div");
+    hint.className = "empty";
+    hint.textContent = "No tasks yet — pick this group from any task's group dropdown.";
+    details.appendChild(hint);
+    container.appendChild(details);
+  });
+}
+
+function renderAll(){
+  renderTagFilters();
+  const tag = state.allTagFilter;
+  const matchesTag = t => !tag || extractTags(t.text).tags.includes(tag);
+
+  const someday = state.todos.filter(t=>(!t.date || t.date==="someday") && matchesTag(t));
+  renderGroupedList(document.getElementById("somedayList"), someday, "Nothing here.");
+  appendEmptyGroups(document.getElementById("somedayList"));
+
+  const dated = state.todos.filter(t=>t.date && t.date!=="someday" && matchesTag(t));
+  const buckets = { overdue:[], today:[], tomorrow:[], week:[], later:[] };
+  dated.forEach(t=> buckets[dateBucket(t.date)].push(t));
+  Object.values(buckets).forEach(arr=> arr.sort((a,b)=>(a.date||"").localeCompare(b.date||"")));
+
+  const overdueCount = state.todos.filter(t=>!t.done && t.date && t.date!=="someday" && dateBucket(t.date)==="overdue").length;
+  const badge = document.getElementById("allBadge");
+  if(overdueCount>0){ badge.style.display = "inline"; badge.textContent = overdueCount; }
+  else { badge.style.display = "none"; }
+
+  const defs = [
+    ["overdue", "⚠ Overdue"],
+    ["today", "Today"],
+    ["tomorrow", "Tomorrow"],
+    ["week", "This week"],
+    ["later", "Later"],
+  ];
+  const container = document.getElementById("allList");
+  container.innerHTML = "";
+  let any = false;
+  defs.forEach(([key, label])=>{
+    const items = buckets[key];
+    if(!items.length) return;
+    any = true;
+    const h = document.createElement("div");
+    h.className = "group-label" + (key==="overdue" ? " danger" : "");
+    h.textContent = label;
+    container.appendChild(h);
+    const wrap = document.createElement("div");
+    container.appendChild(wrap);
+    renderGroupedList(wrap, items, "");
+  });
+  if(!any){
+    container.innerHTML = '<div class="empty">No upcoming tasks.</div>';
+  }
+
+  const groups = document.querySelectorAll("#view-all .topic-group");
+  const display = groups.length ? "inline-block" : "none";
+  document.getElementById("collapseAllBtn").style.display = display;
+  document.getElementById("expandAllBtn").style.display = display;
+
+  applySearchFilter();
+}
+
+// ---------- calendar ----------
+function renderCalendar(){
+  const m = state.calMonth;
+  document.getElementById("calLabel").textContent =
+    m.toLocaleDateString(undefined,{month:"long", year:"numeric"});
+
+  const dow = document.getElementById("calDow");
+  if(!dow.childElementCount){
+    ["S","M","T","W","T","F","S"].forEach(d=>{
+      const el=document.createElement("div"); el.className="cal-dow"; el.textContent=d; dow.appendChild(el);
+    });
+  }
+
+  const grid = document.getElementById("calGrid");
+  grid.innerHTML = "";
+  const year = m.getFullYear(), month = m.getMonth();
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+  const datesWithTasks = new Set(state.todos.filter(t=>t.date && t.date!=="someday").map(t=>t.date));
+  const datesWithGcal = new Set(state.gcalEvents.map(e=>e.date));
+
+  const cells = [];
+  for(let i=firstDay-1; i>=0; i--) cells.push({day:daysInPrevMonth-i, other:true});
+  for(let d=1; d<=daysInMonth; d++) cells.push({day:d, other:false});
+  while(cells.length % 7 !== 0) cells.push({day:cells.length, other:true});
+
+  cells.forEach(c=>{
+    const el = document.createElement("div");
+    const cellDate = fmtDate(new Date(year, month, c.other && c.day>20 ? c.day : c.day));
+    el.className = "cal-day" + (c.other?" other":"");
+    if(!c.other){
+      const ds = fmtDate(new Date(year, month, c.day));
+      if(ds===todayStr()) el.classList.add("today");
+      if(ds===state.selectedDate) el.classList.add("selected");
+      const dots = (datesWithTasks.has(ds)?'<div class="dot"></div>':"")
+                 + (datesWithGcal.has(ds)?'<div class="dot gcal"></div>':"");
+      el.innerHTML = c.day + (dots ? `<div class="dots">${dots}</div>` : "");
+      el.addEventListener("click", ()=>{
+        state.selectedDate = ds;
+        renderCalendar();
+        renderSelectedDay();
+        document.getElementById("inputField").placeholder = `Add to ${niceDate(ds)}…`;
+      });
+    } else {
+      el.textContent = c.day;
+    }
+    grid.appendChild(el);
+  });
+
+  renderSelectedDay();
+}
+
+function renderSelectedDay(){
+  document.getElementById("selectedDayLabel").textContent = niceDate(state.selectedDate);
+  const items = state.todos.filter(t=>t.date===state.selectedDate);
+  renderList(document.getElementById("selectedDayList"), items, items.length||state.gcalEvents.some(e=>e.date===state.selectedDate) ? "" : "Nothing planned.");
+
+  const gcalContainer = document.getElementById("selectedDayGcalList");
+  const gevents = state.gcalEvents.filter(e=>e.date===state.selectedDate);
+  gcalContainer.innerHTML = "";
+  gevents.forEach(ev=>{
+    const row = document.createElement("div");
+    row.className = "todo-row";
+    row.innerHTML = `<div class="todo-text">${escapeHtml(ev.title)}</div><span class="gcal-badge">Google</span>`;
+    gcalContainer.appendChild(row);
+  });
+}
+
+document.getElementById("calPrev").addEventListener("click", ()=>{
+  state.calMonth = new Date(state.calMonth.getFullYear(), state.calMonth.getMonth()-1, 1);
+  renderCalendar();
+});
+document.getElementById("calNext").addEventListener("click", ()=>{
+  state.calMonth = new Date(state.calMonth.getFullYear(), state.calMonth.getMonth()+1, 1);
+  renderCalendar();
+});
+
+// ---------- ask / chat (separate chat threads, like claude.ai) ----------
+const CHATS_KEY = "todo_assistant_chats_v1";
+
+function loadChats(){
+  let chats = [];
+  try{ chats = JSON.parse(localStorage.getItem(CHATS_KEY) || "[]"); }catch(e){ chats = []; }
+  if(chats.length === 0){
+    chats = [{ id: genId(), title: null, messages: [], createdAt: Date.now() }];
+  }
+  state.chats = chats;
+  state.activeChatId = chats[0].id;
+}
+
+function persistChats(){
+  localStorage.setItem(CHATS_KEY, JSON.stringify(state.chats));
+}
+
+function activeChat(){
+  return state.chats.find(c=>c.id===state.activeChatId) || state.chats[0];
+}
+
+function newChat(){
+  const chat = { id: genId(), title: null, messages: [], createdAt: Date.now() };
+  state.chats.unshift(chat);
+  state.activeChatId = chat.id;
+  persistChats();
+  renderChatLog();
+  renderHistoryList();
+  closeHistory();
+}
+
+function switchChat(id){
+  state.activeChatId = id;
+  renderChatLog();
+  renderHistoryList();
+  closeHistory();
+}
+
+function deleteChat(id){
+  state.chats = state.chats.filter(c=>c.id!==id);
+  if(state.chats.length === 0){
+    state.chats = [{ id: genId(), title: null, messages: [], createdAt: Date.now() }];
+  }
+  if(state.activeChatId === id){
+    state.activeChatId = state.chats[0].id;
+  }
+  persistChats();
+  renderChatLog();
+  renderHistoryList();
+}
+
+function openHistory(){
+  document.getElementById("historyPanel").classList.add("open");
+  document.getElementById("historyOverlay").classList.add("open");
+}
+function closeHistory(){
+  document.getElementById("historyPanel").classList.remove("open");
+  document.getElementById("historyOverlay").classList.remove("open");
+}
+
+function renderHistoryList(){
+  const list = document.getElementById("historyList");
+  list.innerHTML = "";
+  state.chats.forEach(chat=>{
+    const row = document.createElement("div");
+    row.className = "history-item" + (chat.id===state.activeChatId ? " active" : "");
+    const title = chat.title || "New chat";
+    row.innerHTML = `
+      <div class="h-title">${escapeHtml(title)}</div>
+      <button class="h-del" data-chat-del="${chat.id}">✕</button>
+    `;
+    row.addEventListener("click", (e)=>{
+      if(e.target.closest("[data-chat-del]")) return;
+      switchChat(chat.id);
+    });
+    list.appendChild(row);
+  });
+  list.querySelectorAll("[data-chat-del]").forEach(el=>{
+    el.addEventListener("click", (e)=>{
+      e.stopPropagation();
+      deleteChat(el.dataset.chatDel);
+    });
+  });
+}
+
+function addBubble(role, text){
+  const log = document.getElementById("chatLog");
+  const b = document.createElement("div");
+  b.className = `bubble ${role}`;
+  b.textContent = text;
+  log.appendChild(b);
+  log.scrollIntoView({block:"end"});
+  window.scrollTo(0, document.body.scrollHeight);
+  return b;
+}
+
+function renderChatLog(){
+  const log = document.getElementById("chatLog");
+  log.innerHTML = "";
+  const chat = activeChat();
+  chat.messages.forEach(m=>{
+    addBubble(m.role, m.content);
+  });
+}
+
+document.getElementById("historyBtn").addEventListener("click", ()=>{
+  renderHistoryList();
+  openHistory();
+});
+document.getElementById("newChatBtn").addEventListener("click", newChat);
+document.getElementById("closeHistoryBtn").addEventListener("click", closeHistory);
+document.getElementById("historyOverlay").addEventListener("click", closeHistory);
+
+async function askClaude(message){
+  const chat = activeChat();
+  chat.messages.push({ role: "user", content: message });
+  if(!chat.title) chat.title = message.slice(0, 40) + (message.length>40 ? "…" : "");
+  persistChats();
+
+  addBubble("user", message);
+  const pending = addBubble("assistant pending", "thinking…");
+
+  if(getModelMode() === "local"){
+    await askLocal(message, pending, chat);
+    window.scrollTo(0, document.body.scrollHeight);
+    return;
+  }
+
+  const key = getApiKey();
+  if(!key){
+    pending.classList.remove("pending");
+    pending.textContent = "No API key set. Go to ⚙ Settings and paste your Anthropic API key first.";
+    return;
+  }
+
+  try{
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
+      },
+      body: JSON.stringify({
+        model: ANTHROPIC_MODEL,
+        max_tokens: 1024,
+        messages: chat.messages.map(m=>({ role: m.role, content: m.content })),
+      }),
+    });
+    const data = await res.json();
+    pending.classList.remove("pending");
+    if(!res.ok){
+      pending.textContent = (data.error && data.error.message) || `Request failed (${res.status}).`;
+    } else {
+      const text = (data.content || []).filter(b=>b.type==="text").map(b=>b.text).join("\n");
+      pending.textContent = text || "No response.";
+      chat.messages.push({ role: "assistant", content: text || "No response." });
+      persistChats();
+      renderHistoryList();
+    }
+  }catch(e){
+    pending.classList.remove("pending");
+    pending.textContent = "Couldn't reach Claude — check your internet connection.";
+  }
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+// ---------- shared input bar ----------
+document.getElementById("sendBtn").addEventListener("click", handleSend);
+document.getElementById("inputField").addEventListener("keydown", e=>{
+  if(e.key==="Enter") handleSend();
+});
+
+function handleSend(){
+  const input = document.getElementById("inputField");
+  const text = input.value.trim();
+  if(!text) return;
+  input.value = "";
+  if(state.view === "ask"){
+    askClaude(text);
+  } else if(state.view === "calendar"){
+    addTodo(text, state.selectedDate);
+  } else {
+    addTodo(text, quickAddDateValue() || todayStr());
+    resetQuickDate();
+  }
+}
+
+// ---------- voice input ----------
+// Android's packaged WebView has no Web Speech API, so the native app uses
+// the Capacitor SpeechRecognition plugin instead; a plain browser (used
+// while testing the page directly in Chrome) falls back to the Web API.
+const BrowserSpeech = window.SpeechRecognition || window.webkitSpeechRecognition;
+let browserRecognizer = null;
+let listening = false;
+let micAvailable = false;
+
+async function setupVoice(){
+  if(NativeSpeech){
+    try{
+      const { available } = await NativeSpeech.available();
+      if(available){
+        const perm = await NativeSpeech.checkPermissions();
+        if(perm.speechRecognition !== "granted"){
+          await NativeSpeech.requestPermissions();
+        }
+        micAvailable = true;
+      }
+    }catch(e){ micAvailable = false; }
+  } else if(BrowserSpeech){
+    browserRecognizer = new BrowserSpeech();
+    browserRecognizer.lang = "en-US";
+    browserRecognizer.interimResults = false;
+    browserRecognizer.maxAlternatives = 1;
+    browserRecognizer.onresult = (e)=>{
+      document.getElementById("inputField").value = e.results[0][0].transcript;
+      handleSend();
+    };
+    browserRecognizer.onend = ()=>{
+      listening = false;
+      document.getElementById("micBtn").classList.remove("listening");
+    };
+    browserRecognizer.onerror = ()=>{
+      listening = false;
+      document.getElementById("micBtn").classList.remove("listening");
+    };
+    micAvailable = true;
+  }
+  if(!micAvailable) document.getElementById("micBtn").style.opacity = "0.3";
+}
+setupVoice();
+ensureNotifPermission();
+
+async function startNativeListening(){
+  listening = true;
+  document.getElementById("micBtn").classList.add("listening");
+  try{
+    const result = await NativeSpeech.start({
+      language: "en-US",
+      maxResults: 1,
+      partialResults: false,
+      popup: false,
+    });
+    const transcript = result && result.matches && result.matches[0];
+    if(transcript){
+      document.getElementById("inputField").value = transcript;
+      handleSend();
+    }
+  }catch(e){
+    // user cancelled or recognition failed; nothing to do
+  }
+  listening = false;
+  document.getElementById("micBtn").classList.remove("listening");
+}
+
+document.getElementById("micBtn").addEventListener("click", ()=>{
+  if(!micAvailable) return;
+  if(NativeSpeech){
+    if(listening) return; // native call blocks until result/cancel
+    startNativeListening();
+  } else if(browserRecognizer){
+    if(listening){ browserRecognizer.stop(); return; }
+    listening = true;
+    document.getElementById("micBtn").classList.add("listening");
+    browserRecognizer.start();
+  }
+});
+
+// ---------- settings ----------
+document.getElementById("modelModeSelect").value = getModelMode();
+document.getElementById("modelModeSelect").addEventListener("change", (e)=>{
+  setModelMode(e.target.value);
+});
+
+// Kiosk mode blocks the system notification shade, so these stand in for
+// the quick-settings toggles it would normally offer.
+const NativeKiosk = isNative ? window.Capacitor.Plugins.Kiosk : null;
+const NativeDeviceControls = isNative ? window.Capacitor.Plugins.DeviceControls : null;
+
+async function setupKioskSettings(){
+  if(!NativeKiosk || !NativeDeviceControls) return;
+  try{
+    const { active } = await NativeKiosk.isActive();
+    if(!active) return;
+    document.getElementById("kioskCard").style.display = "";
+    document.getElementById("quickControlsCard").style.display = "";
+    document.getElementById("wifiListCard").style.display = "";
+
+    const { enabled } = await NativeDeviceControls.getWifiEnabled();
+    const wifiBtn = document.getElementById("wifiToggleBtn");
+    const setWifiBtn = (on)=>{ wifiBtn.textContent = on ? "On" : "Off"; wifiBtn.classList.toggle("on", on); };
+    setWifiBtn(enabled);
+    wifiBtn.addEventListener("click", async ()=>{
+      const next = wifiBtn.textContent !== "On";
+      await NativeDeviceControls.setWifiEnabled({ enabled: next });
+      setWifiBtn(next);
+    });
+
+    const { enabled: airplaneOn } = await NativeDeviceControls.getAirplaneModeEnabled();
+    const airplaneBtn = document.getElementById("airplaneToggleBtn");
+    const setAirplaneBtn = (on)=>{ airplaneBtn.textContent = on ? "On" : "Off"; airplaneBtn.classList.toggle("on", on); };
+    setAirplaneBtn(airplaneOn);
+    airplaneBtn.addEventListener("click", async ()=>{
+      const next = airplaneBtn.textContent !== "On";
+      await NativeDeviceControls.setAirplaneModeEnabled({ enabled: next });
+      setAirplaneBtn(next);
+    });
+
+    const { enabled: btOn } = await NativeDeviceControls.getBluetoothEnabled();
+    const btBtn = document.getElementById("btToggleBtn");
+    const setBtBtn = (on)=>{ btBtn.textContent = on ? "On" : "Off"; btBtn.classList.toggle("on", on); };
+    setBtBtn(btOn);
+    btBtn.addEventListener("click", async ()=>{
+      const next = btBtn.textContent !== "On";
+      await NativeDeviceControls.setBluetoothEnabled({ enabled: next });
+      setBtBtn(next);
+    });
+
+    const scanBtn = document.getElementById("scanWifiBtn");
+    const wifiList = document.getElementById("wifiNetworkList");
+    function wifiBars(level){
+      return level > -65 ? "📶" : "📡";
+    }
+    function showWifiPasswordModal(ssid, secured){
+      const backdrop = document.createElement("div");
+      backdrop.className = "modal-backdrop";
+      backdrop.innerHTML = `
+        <div class="modal-box">
+          <h3>Connect to ${escapeHtml(ssid)}</h3>
+          ${secured ? '<input type="password" id="wifiPwInput" placeholder="Wi-Fi password" autocomplete="off">' : '<div class="hint" style="margin-bottom:14px;">This network is open — no password needed.</div>'}
+          <div class="modal-actions">
+            <button class="save-btn" id="wifiCancelBtn" style="background:var(--panel2); color:var(--text);">Cancel</button>
+            <button class="save-btn" id="wifiConnectBtn">Connect</button>
+          </div>
+        </div>`;
+      document.body.appendChild(backdrop);
+      document.getElementById("wifiCancelBtn").addEventListener("click", ()=> backdrop.remove());
+      document.getElementById("wifiConnectBtn").addEventListener("click", async ()=>{
+        const pw = secured ? document.getElementById("wifiPwInput").value : "";
+        const btn = document.getElementById("wifiConnectBtn");
+        btn.textContent = "Connecting…";
+        try{
+          await NativeDeviceControls.connectWifi({ ssid, password: pw });
+        }catch(e){ /* best-effort */ }
+        backdrop.remove();
+      });
+    }
+    scanBtn.addEventListener("click", async ()=>{
+      scanBtn.textContent = "Scanning…";
+      try{
+        const { networks } = await NativeDeviceControls.scanWifiNetworks();
+        wifiList.innerHTML = "";
+        if(!networks || !networks.length){
+          wifiList.innerHTML = `<div class="hint">No networks found. Make sure Wi-Fi is on and try again.</div>`;
+        } else {
+          networks.sort((a,b)=> b.level - a.level).forEach(n=>{
+            const row = document.createElement("div");
+            row.className = "wifi-net-row";
+            row.innerHTML = `
+              <div>
+                <div class="wifi-net-name">${wifiBars(n.level)} ${escapeHtml(n.ssid)}</div>
+                <div class="wifi-net-sub">${n.secured ? "Secured" : "Open"}</div>
+              </div>
+              <button class="wifi-connect-btn">Connect</button>`;
+            row.querySelector(".wifi-connect-btn").addEventListener("click", ()=> showWifiPasswordModal(n.ssid, n.secured));
+            wifiList.appendChild(row);
+          });
+        }
+      }catch(e){
+        wifiList.innerHTML = `<div class="hint">Couldn't scan (permission denied?).</div>`;
+      }
+      scanBtn.textContent = "Scan for networks";
+    });
+
+    const torchBtn = document.getElementById("torchToggleBtn");
+    torchBtn.addEventListener("click", async ()=>{
+      const { on } = await NativeDeviceControls.toggleTorch();
+      torchBtn.textContent = on ? "On" : "Off";
+      torchBtn.classList.toggle("on", on);
+    });
+
+    const slider = document.getElementById("brightnessSlider");
+    slider.value = 0.8;
+    slider.addEventListener("input", ()=>{
+      NativeDeviceControls.setBrightness({ value: parseFloat(slider.value) });
+    });
+
+    document.getElementById("keyboardSettingsBtn").addEventListener("click", ()=>{
+      NativeKiosk.openKeyboardSettings();
+    });
+
+    document.getElementById("soundSettingsBtn").addEventListener("click", ()=>{
+      NativeKiosk.openSoundSettings();
+    });
+
+    document.getElementById("disableKioskBtn").addEventListener("click", async ()=>{
+      if(!confirm("Turn off kiosk mode? This re-enables the notification shade. The todo list and Home app setting are unaffected.")) return;
+      await NativeKiosk.disable();
+      document.getElementById("kioskCard").style.display = "none";
+      document.getElementById("quickControlsCard").style.display = "none";
+    });
+  }catch(e){ /* kiosk plugin unavailable on this build; settings stay hidden */ }
+}
+setupKioskSettings();
+
+// ---------- custom unlock ----------
+const UNLOCK_ICONS = ["🔴","🔵","⭐","❤️","🌙","🍎","⚡","🎵"];
+const UNLOCK_CODE_KEY = "unlockCode";
+
+function getUnlockCode(){
+  try{ return JSON.parse(localStorage.getItem(UNLOCK_CODE_KEY) || "null"); }catch(e){ return null; }
+}
+function setUnlockCode(code){
+  if(code) localStorage.setItem(UNLOCK_CODE_KEY, JSON.stringify(code));
+  else localStorage.removeItem(UNLOCK_CODE_KEY);
+}
+
+let unlockPicking = [];
+
+function renderUnlockPalette(){
+  const palette = document.getElementById("unlockPalette");
+  palette.innerHTML = "";
+  UNLOCK_ICONS.forEach(icon=>{
+    const el = document.createElement("div");
+    el.className = "unlock-icon";
+    el.textContent = icon;
+    el.addEventListener("click", ()=>{
+      if(unlockPicking.length >= 6) return;
+      unlockPicking.push(icon);
+      updateUnlockPreview();
+    });
+    palette.appendChild(el);
+  });
+}
+function updateUnlockPreview(){
+  const preview = document.getElementById("unlockPreview");
+  preview.textContent = unlockPicking.length
+    ? `Code so far: ${unlockPicking.join(" ")}`
+    : "Tap shapes above to build your code…";
+}
+function refreshUnlockStatus(){
+  const code = getUnlockCode();
+  const pill = document.getElementById("unlockStatus");
+  const hasCode = !!(code && code.length);
+  pill.textContent = hasCode ? "on" : "off";
+  pill.className = "status-pill " + (hasCode ? "ok" : "missing");
+  document.getElementById("unlockDisableBtn").style.display = hasCode ? "" : "none";
+}
+renderUnlockPalette();
+refreshUnlockStatus();
+
+document.getElementById("unlockResetBtn").addEventListener("click", ()=>{
+  unlockPicking = [];
+  updateUnlockPreview();
+});
+document.getElementById("unlockSaveBtn").addEventListener("click", ()=>{
+  if(unlockPicking.length < 3){
+    alert("Pick at least 3 shapes, in the order you want to tap them to unlock.");
+    return;
+  }
+  setUnlockCode(unlockPicking.slice());
+  unlockPicking = [];
+  updateUnlockPreview();
+  refreshUnlockStatus();
+});
+document.getElementById("unlockDisableBtn").addEventListener("click", ()=>{
+  if(!confirm("Turn off custom unlock? The screen will just wake up with no unlock step.")) return;
+  setUnlockCode(null);
+  refreshUnlockStatus();
+});
+document.getElementById("unlockTestBtn").addEventListener("click", ()=>{
+  const code = getUnlockCode();
+  if(!code || !code.length){ alert("Save an unlock code first."); return; }
+  showLockOverlay(()=>{});
+});
+
+// Scatters the code's shapes (plus filler shapes) at random, non-overlapping
+// spots so the layout is never the same twice — a deliberately different
+// feel from a fixed 3x3 pattern grid.
+function showLockOverlay(onUnlocked){
+  const code = getUnlockCode();
+  if(!code || !code.length) { if(onUnlocked) onUnlocked(); return; }
+  const overlay = document.getElementById("lockOverlay");
+  const shapesEl = document.getElementById("lockShapes");
+  const dotsEl = document.getElementById("lockDots");
+  overlay.style.display = "flex";
+
+  dotsEl.innerHTML = code.map(()=>'<div class="lock-dot"></div>').join("");
+  const dots = Array.from(dotsEl.children);
+  let progress = 0;
+
+  const shown = UNLOCK_ICONS.slice();
+  // scatter positions as percentages, spaced out in a loose non-grid pattern
+  const spots = [
+    [20,18],[75,15],[50,30],[15,50],[82,48],[35,68],[65,78],[50,92]
+  ];
+  for(let i = spots.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i+1));
+    [spots[i], spots[j]] = [spots[j], spots[i]];
+  }
+  shapesEl.innerHTML = "";
+  shown.forEach((icon, i)=>{
+    const [x,y] = spots[i % spots.length];
+    const el = document.createElement("div");
+    el.className = "lock-shape";
+    el.textContent = icon;
+    el.style.left = x + "%";
+    el.style.top = y + "%";
+    el.addEventListener("click", ()=>{
+      if(icon === code[progress]){
+        el.classList.add("correct");
+        dots[progress].classList.add("filled");
+        progress++;
+        if(progress === code.length){
+          setTimeout(()=>{
+            overlay.style.display = "none";
+            if(onUnlocked) onUnlocked();
+          }, 250);
+        }
+      } else {
+        overlay.classList.add("shake");
+        setTimeout(()=> overlay.classList.remove("shake"), 400);
+        progress = 0;
+        dots.forEach(d=> d.classList.remove("filled"));
+        shapesEl.querySelectorAll(".lock-shape").forEach(s=> s.classList.remove("correct"));
+      }
+    });
+    shapesEl.appendChild(el);
+  });
+}
+
+if(NativeKiosk){
+  NativeKiosk.addListener("screenOn", ()=>{
+    showLockOverlay(()=>{});
+  });
+}
+
+function refreshKeyStatus(){
+  const pill = document.getElementById("keyStatus");
+  const has = !!getApiKey();
+  pill.textContent = has ? "set" : "not set";
+  pill.className = "status-pill " + (has ? "ok" : "missing");
+}
+document.getElementById("apiKeyInput").value = getApiKey();
+refreshKeyStatus();
+document.getElementById("saveKeyBtn").addEventListener("click", ()=>{
+  setApiKey(document.getElementById("apiKeyInput").value.trim());
+  refreshKeyStatus();
+});
+
+function refreshGcalStatus(){
+  const pill = document.getElementById("gcalStatus");
+  const has = !!getGcalUrl();
+  pill.textContent = has ? "set" : "not set";
+  pill.className = "status-pill " + (has ? "ok" : "missing");
+}
+function renderGcalSyncStatus(){
+  document.getElementById("gcalSyncStatus").textContent = state.gcalStatus || "";
+}
+document.getElementById("gcalUrlInput").value = getGcalUrl();
+refreshGcalStatus();
+document.getElementById("saveGcalBtn").addEventListener("click", async ()=>{
+  setGcalUrl(document.getElementById("gcalUrlInput").value.trim());
+  refreshGcalStatus();
+  document.getElementById("gcalSyncStatus").textContent = "Syncing…";
+  await fetchGcalEvents();
+  renderGcalSyncStatus();
+  renderCalendar();
+});
+
+// ---------- init ----------
+loadChats();
+renderChatLog();
+loadTodos();
+resetQuickDate();
+fetchGcalEvents().then(()=>{ renderGcalSyncStatus(); renderCalendar(); });
+
+// Keep Google Calendar reasonably fresh while the app stays open, without
+// needing to leave and reopen the Calendar tab.
+setInterval(()=>{
+  if(getGcalUrl()){
+    fetchGcalEvents().then(()=>{
+      renderGcalSyncStatus();
+      if(state.view === "calendar") renderCalendar();
+    });
+  }
+}, 15 * 60 * 1000);
+
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>

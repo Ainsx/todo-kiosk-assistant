@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Todo Assistant</string>
+    <string name="title_activity_main">Todo Assistant</string>
+    <string name="package_name">com.ainsx.todoassistant</string>
+    <string name="custom_url_scheme">com.ainsx.todoassistant</string>
+</resources>

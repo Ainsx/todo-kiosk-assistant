@@ -1,0 +1,10 @@
+{
+  "appId": "com.ainsx.todoassistant",
+  "appName": "Todo Assistant",
+  "webDir": "public",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Minimal policy set: this admin exists only so the app can become
+     Device Owner and use Lock Task (kiosk) mode — it doesn't enforce
+     passwords, encryption, or anything else. -->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-policies>
+        <limit-password />
+    </uses-policies>
+</device-admin>

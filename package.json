@@ -1,0 +1,19 @@
+{
+  "name": "todo-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local server for voice/keyboard todo list + Claude Q&A, served to a phone PWA",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/cli": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/local-notifications": "^8.3.2",
+    "express": "^4.19.2"
+  }
+}
